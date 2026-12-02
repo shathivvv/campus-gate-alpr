@@ -7,31 +7,27 @@
 {% endblock %}
 
 {% block content %}
-<!-- Welcome banner: who just came through the gate -->
+<!-- Banner: who just came in or went out -->
 <section id="welcome" class="rounded-2xl p-6 md:p-8 mb-6 border transition-colors duration-500 bg-slate-900 border-slate-800">
-    <p id="welcome-kicker" class="text-xs uppercase tracking-widest text-slate-400">Gate status</p>
-    <h2 id="welcome-title" class="text-3xl md:text-5xl font-bold mt-1">Waiting for the next vehicle</h2>
-    <p id="welcome-detail" class="text-lg md:text-2xl mt-2 text-slate-300">{{ faculty }}</p>
+    <p id="welcome-kicker" class="text-xs uppercase tracking-widest font-semibold text-slate-400" data-i18n="gate_status">Gate status</p>
+    <h2 id="welcome-title" class="text-3xl md:text-5xl font-bold mt-1" data-i18n="waiting">Waiting for the next vehicle</h2>
+    <p id="welcome-detail" class="text-lg md:text-2xl mt-2 font-mono tracking-wide text-slate-300">{{ faculty }}</p>
 </section>
 
 <!-- Today at a glance -->
-<section class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-    <div class="rounded-xl bg-slate-900 border border-slate-800 p-4">
-        <p class="text-xs uppercase tracking-wide text-slate-400">Entries today</p>
-        <p id="stat-total" class="text-3xl font-bold mt-1">0</p>
+<section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+    <div class="rounded-xl bg-sky-950/60 border border-sky-800 p-4">
+        <p class="text-xs uppercase tracking-wide text-sky-300" data-i18n="stat_inside">Inside now</p>
+        <p id="stat-inside" class="text-3xl font-bold mt-1">0</p>
     </div>
+    {% for id, key, color in [('entries', 'stat_entries', 'text-emerald-400'), ('exits', 'stat_exits', 'text-sky-400'),
+                              ('registered', 'stat_registered', 'text-emerald-400'), ('visitors', 'stat_visitors', 'text-amber-400'),
+                              ('unique', 'stat_unique', 'text-slate-400')] %}
     <div class="rounded-xl bg-slate-900 border border-slate-800 p-4">
-        <p class="text-xs uppercase tracking-wide text-emerald-400">Registered</p>
-        <p id="stat-registered" class="text-3xl font-bold mt-1">0</p>
+        <p class="text-xs uppercase tracking-wide {{ color }}" data-i18n="{{ key }}"></p>
+        <p id="stat-{{ id }}" class="text-3xl font-bold mt-1">0</p>
     </div>
-    <div class="rounded-xl bg-slate-900 border border-slate-800 p-4">
-        <p class="text-xs uppercase tracking-wide text-amber-400">Visitors</p>
-        <p id="stat-visitors" class="text-3xl font-bold mt-1">0</p>
-    </div>
-    <div class="rounded-xl bg-slate-900 border border-slate-800 p-4">
-        <p class="text-xs uppercase tracking-wide text-slate-400">Unique vehicles</p>
-        <p id="stat-unique" class="text-3xl font-bold mt-1">0</p>
-    </div>
+    {% endfor %}
 </section>
 
 <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6 lg:items-start">
@@ -41,12 +37,10 @@
             <h3 id="source-label" class="font-semibold text-slate-200">{{ source_label }}</h3>
             <div class="flex gap-2">
                 <input id="video-file" type="file" accept="video/*" class="hidden">
-                <button id="upload-video" class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-3 py-1.5 rounded text-sm font-semibold">
-                    Upload video &#8679;
-                </button>
-                <button id="next-video" class="bg-sky-600 hover:bg-sky-500 px-3 py-1.5 rounded text-sm font-semibold">
-                    Next video &#9654;
-                </button>
+                <button id="upload-video" data-i18n="upload_video"
+                        class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-3 py-1.5 rounded text-sm font-semibold">Upload video ⇧</button>
+                <button id="next-video" data-i18n="next_video"
+                        class="bg-sky-600 hover:bg-sky-500 px-3 py-1.5 rounded text-sm font-semibold">Next video ▶</button>
             </div>
         </div>
         <!-- Upload progress, hidden until a file is chosen -->
@@ -60,21 +54,47 @@
         <img src="/video_feed" class="w-full rounded-lg border border-slate-700" alt="Live gate camera">
     </div>
 
-    <!-- Latest entries -->
+    <!-- Latest movements -->
     <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 flex flex-col">
         <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-slate-200">Latest entries</h3>
-            <a href="/records" class="text-sm text-sky-400 hover:underline">All records &rarr;</a>
+            <h3 class="font-semibold text-slate-200" data-i18n="latest">Latest activity</h3>
+            <a href="/records" class="text-sm text-sky-400 hover:underline" data-i18n="all_records">All records →</a>
         </div>
-        <ul id="latest" class="divide-y divide-slate-800 flex-1 max-h-[26rem] overflow-y-auto pr-1">
-            <li class="py-6 text-center text-slate-500 text-sm">No entries yet</li>
-        </ul>
+        <ul id="latest" class="divide-y divide-slate-800 max-h-[26rem] overflow-y-auto pr-1"></ul>
+    </div>
+</section>
+
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6 lg:items-start">
+    <!-- Who is inside -->
+    <div class="lg:col-span-2 rounded-xl bg-slate-900 border border-slate-800 p-4">
+        <h3 class="font-semibold text-slate-200 mb-3"><span data-i18n="inside_title">Currently inside</span>
+            <span id="inside-count" class="ml-2 text-sm text-slate-400"></span></h3>
+        <div class="max-h-80 overflow-y-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
+                    <tr>
+                        <th class="py-2 pr-3" data-i18n="col_plate">Plate</th>
+                        <th class="py-2 pr-3" data-i18n="col_owner">Owner</th>
+                        <th class="py-2 pr-3" data-i18n="status">Status</th>
+                        <th class="py-2 pr-3" data-i18n="since">In since</th>
+                        <th class="py-2" data-i18n="duration">Duration</th>
+                    </tr>
+                </thead>
+                <tbody id="inside" class="divide-y divide-slate-800"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="rounded-xl bg-slate-900 border border-slate-800 p-4">
+        <h3 class="font-semibold text-slate-200 mb-3" data-i18n="alerts_title">Alerts</h3>
+        <ul id="alerts" class="space-y-2 max-h-80 overflow-y-auto"></ul>
     </div>
 </section>
 
 <!-- Traffic by hour -->
 <section class="rounded-xl bg-slate-900 border border-slate-800 p-4">
-    <h3 class="font-semibold text-slate-200 mb-3">Entries by hour (today)</h3>
+    <h3 class="font-semibold text-slate-200 mb-3" data-i18n="chart_title">Entries and exits by hour (today)</h3>
     <div class="h-64"><canvas id="hourly-chart"></canvas></div>
 </section>
 
@@ -83,6 +103,8 @@
 
 {% block scripts %}
 <script>
+    let latest = null;  // last data from the server, redrawn when the language changes
+
     // --- Video controls ---
     document.getElementById('next-video').addEventListener('click', () => fetch('/api/next', { method: 'POST' }));
 
@@ -125,60 +147,116 @@
         xhr.send(form);
     });
 
-    // --- Welcome banner ---
+    // --- Banner ---
     const BANNER_BASE = 'rounded-2xl p-6 md:p-8 mb-6 border transition-colors duration-500 ';
     const KICKER_BASE = 'text-xs uppercase tracking-widest font-semibold ';
     const DETAIL_BASE = 'text-lg md:text-2xl mt-2 font-mono tracking-wide ';
-    function showWelcome(entry, faculty) {
+    const BANNER_STYLES = {
+        idle:    ['bg-slate-900 border-slate-800', 'text-slate-400', 'text-slate-300'],
+        in_reg:  ['bg-gradient-to-r from-emerald-700 to-emerald-900 border-emerald-500', 'text-emerald-100', 'text-white'],
+        in_vis:  ['bg-gradient-to-r from-amber-600 to-amber-800 border-amber-400', 'text-amber-50', 'text-white'],
+        out:     ['bg-gradient-to-r from-sky-800 to-slate-900 border-sky-600', 'text-sky-100', 'text-white'],
+        alert:   ['bg-gradient-to-r from-red-700 to-red-900 border-red-400 animate-pulse', 'text-red-100', 'text-white'],
+    };
+
+    function showBanner(entry, faculty) {
         const banner = document.getElementById('welcome');
         const kicker = document.getElementById('welcome-kicker');
         const title = document.getElementById('welcome-title');
         const detail = document.getElementById('welcome-detail');
+        let style, kickerText, titleText, detailText;
 
         if (!entry) {
-            banner.className = BANNER_BASE + 'bg-slate-900 border-slate-800';
-            kicker.className = KICKER_BASE + 'text-slate-400';
-            detail.className = DETAIL_BASE + 'text-slate-300';
-            kicker.textContent = 'Gate status';
-            title.textContent = 'Waiting for the next vehicle';
-            detail.textContent = faculty;
-        } else if (entry.status === 'Registered') {
-            banner.className = BANNER_BASE + 'bg-gradient-to-r from-emerald-700 to-emerald-900 border-emerald-500';
-            kicker.className = KICKER_BASE + 'text-emerald-100';
-            detail.className = DETAIL_BASE + 'text-white';
-            kicker.textContent = `Registered ${entry.category || 'vehicle'} · ${entry.time}`;
-            title.textContent = `Welcome, ${entry.name}`;
-            detail.textContent = `${entry.plate} to ${faculty}`;
+            style = 'idle'; kickerText = t('gate_status'); titleText = t('waiting'); detailText = faculty;
         } else {
-            banner.className = BANNER_BASE + 'bg-gradient-to-r from-amber-600 to-amber-800 border-amber-400';
-            kicker.className = KICKER_BASE + 'text-amber-50';
-            detail.className = DETAIL_BASE + 'text-white';
-            kicker.textContent = `Unregistered vehicle · ${entry.time}`;
-            title.textContent = 'Welcome Visitor';
-            detail.textContent = `${entry.plate} to ${faculty}`;
+            const leaving = entry.direction === 'OUT';
+            const who = entry.status === 'Registered'
+                ? `${t('Registered')} ${categoryLabel(entry.category)}`.trim() : t('Visitor');
+            kickerText = `${t(leaving ? 'leaving' : 'entering')} · ${who} · ${entry.time}`;
+            detailText = t(leaving ? 'leaving_faculty' : 'to_faculty', { plate: entry.plate, faculty });
+            if (entry.alert) {
+                style = 'alert';
+                kickerText = `${t('watchlist_alert')} · ${kickerText}`;
+                titleText = `⚠ ${entry.plate}: ${entry.alert}`;
+            } else if (leaving) {
+                style = 'out';
+                titleText = entry.name ? t('goodbye_name', { name: entry.name }) : t('goodbye_visitor');
+            } else {
+                style = entry.status === 'Registered' ? 'in_reg' : 'in_vis';
+                titleText = entry.name ? t('welcome_name', { name: entry.name }) : t('welcome_visitor');
+            }
         }
+        const [bannerClass, kickerClass, detailClass] = BANNER_STYLES[style];
+        banner.className = BANNER_BASE + bannerClass;
+        kicker.className = KICKER_BASE + kickerClass;
+        detail.className = DETAIL_BASE + detailClass;
+        kicker.textContent = kickerText;
+        title.textContent = titleText;
+        detail.textContent = detailText;
     }
 
-    // --- Latest entries list ---
+    // A short two-tone beep for watchlist vehicles (browsers may block sound until the page is clicked).
+    let lastAlertKey = null;
+    function beep() {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            [880, 660].forEach((freq, i) => {
+                const osc = ctx.createOscillator(), gain = ctx.createGain();
+                osc.frequency.value = freq; gain.gain.value = 0.15;
+                osc.connect(gain).connect(ctx.destination);
+                osc.start(ctx.currentTime + i * 0.25); osc.stop(ctx.currentTime + i * 0.25 + 0.2);
+            });
+        } catch (e) { /* no audio available */ }
+    }
+
+    // --- Lists ---
     function showLatest(logs) {
         const list = document.getElementById('latest');
-        if (!logs.length) {
-            list.innerHTML = '<li class="py-6 text-center text-slate-500 text-sm">No entries yet</li>';
-            return;
-        }
-        list.innerHTML = logs.map(log => `
-            <li class="py-2.5 flex items-center justify-between gap-3">
-                <div class="min-w-0">
-                    <p class="font-mono font-bold tracking-wide">${esc(log.plate)}</p>
+        list.innerHTML = logs.length ? logs.map(log => `
+            <li class="py-2.5 flex items-center gap-3">
+                ${photoThumb(log.photo, 'h-10 w-16 object-cover')}
+                <div class="min-w-0 flex-1">
+                    <p>${plateLink(log.plate)} ${log.alert ? '<span title="' + esc(log.alert) + '">⚠</span>' : ''}</p>
                     <p class="text-sm text-slate-400 truncate">
-                        ${log.name ? `${esc(log.name)} &middot; ${esc(log.category || '')}` : 'Visitor'}
-                    </p>
+                        ${log.name ? `${esc(log.name)} · ${esc(categoryLabel(log.category))}` : t('Visitor')}</p>
                 </div>
                 <div class="text-right shrink-0">
-                    ${statusBadge(log.status)}
-                    <p class="text-xs text-slate-500 mt-1">${esc(log.date)} ${esc(log.time)}</p>
+                    ${directionBadge(log.direction)}
+                    <p class="text-xs text-slate-500 mt-1">${esc(log.time)}</p>
                 </div>
-            </li>`).join('');
+            </li>`).join('')
+            : `<li class="py-6 text-center text-slate-500 text-sm">${t('no_entries')}</li>`;
+    }
+
+    function showInside(inside) {
+        document.getElementById('inside-count').textContent = `(${inside.length})`;
+        document.getElementById('inside').innerHTML = inside.length ? inside.map(v => `
+            <tr class="${v.after_hours ? 'bg-amber-500/10' : ''}">
+                <td class="py-2 pr-3">${plateLink(v.plate)}</td>
+                <td class="py-2 pr-3">${v.name ? esc(v.name) : '<span class="text-slate-500">–</span>'}</td>
+                <td class="py-2 pr-3">${statusBadge(v.status)}</td>
+                <td class="py-2 pr-3 text-slate-400">${esc(v.date === new Date().toLocaleDateString('en-CA') ? v.time : v.date + ' ' + v.time)}</td>
+                <td class="py-2">${formatDuration(v.minutes_inside)} ${v.after_hours ? '⚠' : ''}</td>
+            </tr>`).join('')
+            : `<tr><td colspan="5" class="py-6 text-center text-slate-500">${t('nobody_inside')}</td></tr>`;
+    }
+
+    function showAlerts(alerts, afterHours) {
+        const items = [
+            ...alerts.map(a => `
+                <li class="rounded-lg border border-red-700 bg-red-950/50 p-3 text-sm">
+                    <p class="font-semibold text-red-200">⚠ ${t('watchlist_alert')} · ${plateLink(a.plate)}</p>
+                    <p class="text-red-100">${esc(a.alert)}</p>
+                    <p class="text-xs text-red-300 mt-1">${directionBadge(a.direction)} ${esc(a.date)} ${esc(a.time)}</p>
+                </li>`),
+            ...afterHours.map(v => `
+                <li class="rounded-lg border border-amber-700 bg-amber-950/40 p-3 text-sm">
+                    <p class="font-semibold text-amber-200">${t('after_hours_visitor')}</p>
+                    <p>${plateLink(v.plate)} · ${t('since')} ${esc(v.time)} (${formatDuration(v.minutes_inside)})</p>
+                </li>`),
+        ];
+        document.getElementById('alerts').innerHTML = items.length ? items.join('')
+            : `<li class="py-6 text-center text-slate-500 text-sm">${t('no_alerts')}</li>`;
     }
 
     // --- Hourly chart ---
@@ -187,52 +265,62 @@
         data: {
             labels: Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0') + ':00'),
             datasets: [
-                { label: 'Registered', data: Array(24).fill(0), backgroundColor: '#10b981' },
-                { label: 'Visitor', data: Array(24).fill(0), backgroundColor: '#f59e0b' },
+                { label: t('entries'), data: Array(24).fill(0), backgroundColor: '#10b981' },
+                { label: t('exits'), data: Array(24).fill(0), backgroundColor: '#38bdf8' },
             ],
         },
         options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: false,
+            responsive: true, maintainAspectRatio: false, animation: false,
             scales: {
-                x: { stacked: true, ticks: { color: '#94a3b8' }, grid: { display: false } },
-                y: { stacked: true, beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: '#1e293b' } },
+                x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: '#94a3b8', precision: 0 }, grid: { color: '#1e293b' } },
             },
             plugins: { legend: { labels: { color: '#cbd5e1' } } },
         },
     });
     let lastHourly = '';
-    function showHourly(hourly) {
-        const key = JSON.stringify(hourly);
-        if (key === lastHourly) return;  // only redraw when the numbers change
+    function showHourly(hourly, force = false) {
+        const key = JSON.stringify(hourly) + LANG;
+        if (key === lastHourly && !force) return;  // only redraw when something changed
         lastHourly = key;
-        hourlyChart.data.datasets[0].data = hourly.Registered;
-        hourlyChart.data.datasets[1].data = hourly.Visitor;
+        hourlyChart.data.datasets[0].data = hourly.IN;
+        hourlyChart.data.datasets[1].data = hourly.OUT;
+        hourlyChart.data.datasets[0].label = t('entries');
+        hourlyChart.data.datasets[1].label = t('exits');
         hourlyChart.update();
+    }
+
+    function render(data) {
+        document.getElementById('source-label').textContent = data.source_label;
+        showBanner(data.welcome, data.faculty);
+        showLatest(data.logs);
+        showInside(data.inside);
+        showAlerts(data.alerts, data.after_hours_visitors);
+        for (const [id, key] of [['inside', 'inside'], ['entries', 'entries'], ['exits', 'exits'],
+                                 ['registered', 'registered'], ['visitors', 'visitors'], ['unique', 'unique_vehicles']]) {
+            document.getElementById('stat-' + id).textContent = data.summary[key];
+        }
+        showHourly(data.hourly);
     }
 
     // --- Poll the server every second ---
     async function refresh() {
         const errorBox = document.getElementById('db-error');
         try {
-            const data = await (await fetch('/api/data')).json();
-            if (data.error) throw new Error(data.error);
+            const data = await api('/api/data');
             errorBox.classList.add('hidden');
-
-            document.getElementById('source-label').textContent = data.source_label;
-            showWelcome(data.welcome, data.faculty);
-            showLatest(data.logs);
-            document.getElementById('stat-total').textContent = data.summary.total;
-            document.getElementById('stat-registered').textContent = data.summary.registered;
-            document.getElementById('stat-visitors').textContent = data.summary.visitors;
-            document.getElementById('stat-unique').textContent = data.summary.unique_vehicles;
-            showHourly(data.hourly);
+            latest = data;
+            render(data);
+            const w = data.welcome;
+            const alertKey = w && w.alert ? `${w.plate}|${w.date}|${w.time}` : null;
+            if (alertKey && alertKey !== lastAlertKey) beep();
+            lastAlertKey = alertKey;
         } catch (e) {
-            errorBox.textContent = e.message || 'Lost connection to the dashboard';
+            errorBox.textContent = e.message || t('db_error');
             errorBox.classList.remove('hidden');
         }
     }
+    document.addEventListener('langchange', () => { if (latest) { render(latest); showHourly(latest.hourly, true); } });
     refresh();
     setInterval(refresh, 1000);
 </script>

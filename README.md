@@ -30,19 +30,48 @@ video / webcam ──► YOLO plate detector ──► plate crop ──► Padd
 
 ## Dashboard
 
+The dashboard is built for the admin who watches vehicles come in and out (*keluar masuk*).
+Every page has an English / Bahasa Melayu toggle.
+
 **Live Monitor** (`/`)
-- Welcome banner for each vehicle: *"Welcome, (owner name) / ABC1234 to Fakulti Komputeran"* in green
-  for registered vehicles, *"Welcome Visitor"* in amber otherwise. It clears after 8 seconds.
-- Today at a glance: total entries, registered, visitors, unique vehicles.
-- Live video with plate boxes, the latest entries with owner name and category, and
-  an entries-per-hour chart.
+- Banner for each vehicle: *"Welcome, (name) / ABC1234 to Fakulti Komputeran"* (green) or
+  *"Welcome Visitor"* (amber) when entering, *"Goodbye, (name)"* / *"Thank you for visiting"* when
+  leaving, and a red banner with a beep for watchlist vehicles.
+- Today at a glance: inside now, entries, exits, registered, visitors, unique vehicles.
+- Live video, latest movements with IN/OUT and a photo, **who is currently inside** and for how
+  long, alerts (watchlist hits, visitors still inside after hours), entries and exits per hour.
 
 **Records** (`/records`)
-- Search by plate or owner name, filter by status and date.
-- Export the filtered entries to CSV.
+- Search by plate or owner; filter by direction, status, date range and alerts; photo of every
+  movement; export to CSV.
 
-The faculty name and banner duration are set in `config.py`
-(`ALPR_FACULTY_NAME`, `ALPR_WELCOME_SECONDS`).
+**Vehicles** (`/vehicles`)
+- Register, edit and remove vehicles and owners, including **guest passes with an expiry date**
+  (an expired pass is treated as a visitor).
+- **Watchlist**: plates that raise an alert when they pass the gate.
+
+**Vehicle history** (`/vehicle/<plate>`, click any plate)
+- Owner, whether it is inside now, number of visits, first/last seen, usual arrival time,
+  average stay, and every visit with entry and exit times and photos.
+
+### Entry and exit detection
+A car driving towards the camera shows its front plate, which grows in every frame; a car
+driving away shows its rear plate, which shrinks. The camera thread follows the plate box while
+a vehicle passes (`direction.PlateTrack`) and, once it has left the view, the plate-size change
+decides IN or OUT (8% or more). When the change is too small to tell, the vehicle's state
+decides: a vehicle that has been inside for at least 5 minutes is leaving, otherwise entering.
+On the video1 footage the size trend alone got 33 of 39 entering cars and both leaving cars
+right, with 4 unclear (the state rule then gives IN) and 2 wrong.
+
+Movements are logged once the vehicle has passed, so the banner appears about a second after
+the car goes by. Snapshots are saved to `snapshots/` (kept out of git: they show real plates).
+
+Settings in `config.py`: `ALPR_FACULTY_NAME`, `ALPR_WELCOME_SECONDS`, `ALPR_IN_WHEN_APPROACHING`
+(set to 0 if the camera faces outgoing traffic), `ALPR_DIRECTION_MIN_CHANGE`,
+`ALPR_MIN_STAY_MINUTES`, `ALPR_AFTER_HOURS_START` / `END`.
+
+An existing database is upgraded automatically when `app.py` starts (new columns
+`direction`, `alert`, `valid_until` and a `WATCHLIST` table); nothing is deleted.
 
 ## Setup
 

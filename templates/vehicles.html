@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Vehicles · UMPSA Gate ALPR{% endblock %}
+
+{% block content %}
+<div class="flex gap-2 mb-4 border-b border-slate-800">
+    <button data-tab="registered" class="tab px-4 py-2 font-semibold border-b-2 -mb-px" data-i18n="tab_registered">Registered vehicles</button>
+    <button data-tab="watchlist" class="tab px-4 py-2 font-semibold border-b-2 -mb-px" data-i18n="tab_watchlist">Watchlist</button>
+</div>
+
+<!-- ===== Registered vehicles ===== -->
+<section id="tab-registered">
+    <div class="flex flex-wrap gap-3 mb-4">
+        <input id="vehicle-search" type="search" data-i18n-ph="search_vehicles_ph"
+               class="flex-1 min-w-[200px] bg-slate-950 border border-slate-700 rounded px-3 py-2 focus:outline-none focus:border-sky-500">
+        <button id="add-vehicle" class="px-4 py-2 rounded font-semibold bg-emerald-600 hover:bg-emerald-500" data-i18n="add_vehicle">+ Add vehicle</button>
+    </div>
+
+    <form id="vehicle-form" class="hidden rounded-xl bg-slate-900 border border-sky-800 p-4 mb-4">
+        <h3 id="form-title" class="font-semibold mb-3" data-i18n="add_vehicle"></h3>
+        <input type="hidden" id="original-plate">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {% for id, key, type in [('plate', 'plate_no', 'text'), ('name', 'owner_name', 'text'), ('id-no', 'id_no', 'text'),
+                                     ('faculty', 'faculty', 'text'), ('contact', 'contact', 'text'), ('make', 'make', 'text'),
+                                     ('colour', 'colour', 'text')] %}
+            <label>
+                <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="{{ key }}"></span>
+                <input id="f-{{ id }}" type="{{ type }}" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 {{ 'uppercase font-mono' if id == 'plate' }}">
+            </label>
+            {% endfor %}
+            <label>
+                <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="col_category">Category</span>
+                <select id="f-category" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2">
+                    <option value="Student" data-i18n="Student">Student</option>
+                    <option value="Staff" data-i18n="Staff">Staff</option>
+                    <option value="Guest" data-i18n="Guest">Guest</option>
+                </select>
+            </label>
+            <label>
+                <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="valid_until">Pass valid until</span>
+                <input id="f-valid" type="date" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 [color-scheme:dark]">
+                <span class="block text-xs text-slate-500 mt-1" data-i18n="valid_hint"></span>
+            </label>
+        </div>
+        <div class="flex items-center gap-3 mt-4">
+            <button type="submit" class="px-4 py-2 rounded font-semibold bg-sky-600 hover:bg-sky-500" data-i18n="save">Save</button>
+            <button type="button" id="cancel-form" class="px-4 py-2 rounded font-semibold text-slate-300 hover:bg-slate-800" data-i18n="cancel">Cancel</button>
+            <p id="form-message" class="text-sm"></p>
+        </div>
+    </form>
+
+    <div class="rounded-xl bg-slate-900 border border-slate-800 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
+                <tr>
+                    <th class="px-4 py-3" data-i18n="col_plate">Plate</th>
+                    <th class="px-4 py-3" data-i18n="col_owner">Owner</th>
+                    <th class="px-4 py-3" data-i18n="col_category">Category</th>
+                    <th class="px-4 py-3" data-i18n="id_no">Matric / staff no.</th>
+                    <th class="px-4 py-3" data-i18n="make">Make</th>
+                    <th class="px-4 py-3" data-i18n="valid_until">Pass valid until</th>
+                    <th class="px-4 py-3"></th>
+                </tr>
+            </thead>
+            <tbody id="vehicle-rows" class="divide-y divide-slate-800"></tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ===== Watchlist ===== -->
+<section id="tab-watchlist" class="hidden">
+    <form id="watch-form" class="rounded-xl bg-slate-900 border border-red-900 p-4 mb-4 flex flex-wrap items-end gap-3">
+        <label>
+            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="plate_no">Plate number</span>
+            <input id="w-plate" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 uppercase font-mono">
+        </label>
+        <label class="flex-1 min-w-[220px]">
+            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="reason">Reason</span>
+            <input id="w-reason" data-i18n-ph="reason_ph" class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2">
+        </label>
+        <button type="submit" class="px-4 py-2 rounded font-semibold bg-red-600 hover:bg-red-500" data-i18n="add_watch">Add to watchlist</button>
+        <p id="watch-message" class="text-sm w-full"></p>
+    </form>
+    <div class="rounded-xl bg-slate-900 border border-slate-800 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
+                <tr>
+                    <th class="px-4 py-3" data-i18n="col_plate">Plate</th>
+                    <th class="px-4 py-3" data-i18n="reason">Reason</th>
+                    <th class="px-4 py-3" data-i18n="added">Added</th>
+                    <th class="px-4 py-3"></th>
+                </tr>
+            </thead>
+            <tbody id="watch-rows" class="divide-y divide-slate-800"></tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let vehicles = [], watchlist = [];
+
+    // ---------- tabs ----------
+    function showTab(name) {
+        document.querySelectorAll('.tab').forEach(b => {
+            const active = b.dataset.tab === name;
+            b.className = 'tab px-4 py-2 font-semibold border-b-2 -mb-px ' +
+                (active ? 'border-sky-500 text-white' : 'border-transparent text-slate-400 hover:text-slate-200');
+        });
+        document.getElementById('tab-registered').classList.toggle('hidden', name !== 'registered');
+        document.getElementById('tab-watchlist').classList.toggle('hidden', name !== 'watchlist');
+    }
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+    // ---------- registered vehicles ----------
+    function renderVehicles() {
+        document.getElementById('vehicle-rows').innerHTML = vehicles.length ? vehicles.map((v, i) => `
+            <tr class="hover:bg-slate-800/50">
+                <td class="px-4 py-2.5">${plateLink(v.plate)}</td>
+                <td class="px-4 py-2.5">${esc(v.name)}</td>
+                <td class="px-4 py-2.5">${esc(categoryLabel(v.category))}</td>
+                <td class="px-4 py-2.5 text-slate-400">${esc(v.matric_no || v.staff_no || '–')}</td>
+                <td class="px-4 py-2.5 text-slate-400">${esc([v.make, v.colour].filter(Boolean).join(', ') || '–')}</td>
+                <td class="px-4 py-2.5">${v.valid_until
+                    ? `${esc(v.valid_until)} ${v.expired
+                        ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-500/20 text-red-300">${t('expired')}</span>`
+                        : `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300">${t('valid')}</span>`}`
+                    : `<span class="text-slate-500">${t('no_expiry')}</span>`}</td>
+                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                    <button onclick="editVehicle(${i})" class="px-2 py-1 rounded text-sky-400 hover:bg-slate-800">${t('edit')}</button>
+                    <button onclick="deleteVehicle(${i})" class="px-2 py-1 rounded text-red-400 hover:bg-slate-800">${t('delete')}</button>
+                </td>
+            </tr>`).join('')
+            : `<tr><td colspan="7" class="px-4 py-10 text-center text-slate-500">${t('no_vehicles')}</td></tr>`;
+    }
+
+    async function loadVehicles() {
+        const q = document.getElementById('vehicle-search').value.trim();
+        vehicles = (await api('/api/vehicles?q=' + encodeURIComponent(q))).vehicles;
+        renderVehicles();
+    }
+
+    const form = document.getElementById('vehicle-form');
+    const formFields = { plate: 'f-plate', name: 'f-name', faculty: 'f-faculty', contact: 'f-contact',
+                         make: 'f-make', colour: 'f-colour', category: 'f-category', valid_until: 'f-valid' };
+
+    function openForm(vehicle) {
+        form.classList.remove('hidden');
+        document.getElementById('form-title').dataset.i18n = vehicle ? 'edit_vehicle' : 'add_vehicle';
+        document.getElementById('form-title').textContent = t(vehicle ? 'edit_vehicle' : 'add_vehicle');
+        document.getElementById('original-plate').value = vehicle ? vehicle.plate : '';
+        for (const [key, id] of Object.entries(formFields)) {
+            document.getElementById(id).value = vehicle ? (vehicle[key] || '') : (key === 'category' ? 'Student' : '');
+        }
+        document.getElementById('f-id-no').value = vehicle ? (vehicle.matric_no || vehicle.staff_no || '') : '';
+        document.getElementById('form-message').textContent = '';
+        document.getElementById('f-plate').focus();
+    }
+    window.editVehicle = i => openForm(vehicles[i]);
+    window.deleteVehicle = async i => {
+        const v = vehicles[i];
+        if (!confirm(t('confirm_delete', { plate: v.plate }))) return;
+        await api('/api/vehicles/' + encodeURIComponent(v.plate), { method: 'DELETE' });
+        loadVehicles();
+    };
+
+    document.getElementById('add-vehicle').addEventListener('click', () => openForm(null));
+    document.getElementById('cancel-form').addEventListener('click', () => form.classList.add('hidden'));
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const body = { original_plate: document.getElementById('original-plate').value || null };
+        for (const [key, id] of Object.entries(formFields)) body[key] = document.getElementById(id).value.trim();
+        // The ID number goes in the matric or staff column depending on the category.
+        const idNo = document.getElementById('f-id-no').value.trim();
+        body[body.category === 'Staff' ? 'staff_no' : 'matric_no'] = idNo;
+        const message = document.getElementById('form-message');
+        try {
+            await api('/api/vehicles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            form.classList.add('hidden');
+            loadVehicles();
+        } catch (err) {
+            message.className = 'text-sm text-red-400';
+            message.textContent = err.message;
+        }
+    });
+
+    let searchTimer;
+    document.getElementById('vehicle-search').addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadVehicles, 300);
+    });
+
+    // ---------- watchlist ----------
+    function renderWatchlist() {
+        document.getElementById('watch-rows').innerHTML = watchlist.length ? watchlist.map((w, i) => `
+            <tr class="hover:bg-slate-800/50">
+                <td class="px-4 py-2.5">${plateLink(w.plate)}</td>
+                <td class="px-4 py-2.5">${esc(w.reason)}</td>
+                <td class="px-4 py-2.5 text-slate-400">${esc(w.added)}</td>
+                <td class="px-4 py-2.5 text-right">
+                    <button onclick="removeWatch(${i})" class="px-2 py-1 rounded text-red-400 hover:bg-slate-800">${t('remove')}</button>
+                </td>
+            </tr>`).join('')
+            : `<tr><td colspan="4" class="px-4 py-10 text-center text-slate-500">${t('watch_empty')}</td></tr>`;
+    }
+    async function loadWatchlist() {
+        watchlist = (await api('/api/watchlist')).watchlist;
+        renderWatchlist();
+    }
+    window.removeWatch = async i => {
+        await api('/api/watchlist/' + encodeURIComponent(watchlist[i].plate), { method: 'DELETE' });
+        loadWatchlist();
+    };
+    document.getElementById('watch-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const message = document.getElementById('watch-message');
+        try {
+            await api('/api/watchlist', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ plate: document.getElementById('w-plate').value, reason: document.getElementById('w-reason').value }) });
+            document.getElementById('w-plate').value = '';
+            document.getElementById('w-reason').value = '';
+            message.textContent = '';
+            loadWatchlist();
+        } catch (err) {
+            message.className = 'text-sm w-full text-red-400';
+            message.textContent = err.message;
+        }
+    });
+
+    document.addEventListener('langchange', () => { renderVehicles(); renderWatchlist(); });
+    showTab(location.hash === '#watchlist' ? 'watchlist' : 'registered');
+    loadVehicles();
+    loadWatchlist();
+</script>
+{% endblock %}
