@@ -1,4 +1,4 @@
-from app import expand_sources
+from sources import expand_sources
 
 
 def make_videos(folder, names):

@@ -8,7 +8,6 @@
 import argparse
 import csv
 import datetime
-import glob
 import io
 import multiprocessing as mp
 import threading
@@ -24,6 +23,7 @@ from ultralytics import YOLO
 import config
 from db_handler import DatabaseHandler
 from plate_reader import crop_plate
+from sources import VIDEO_EXTENSIONS, expand_sources
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024**3  # largest video upload: 4 GB
@@ -39,7 +39,6 @@ playlist = []
 playlist_lock = threading.Lock()
 jump_to = None  # playlist index to play next (set when a video is uploaded)
 skip_video = threading.Event()  # set by "Next video" and by uploads to end the current video
-VIDEO_EXTENSIONS = {".mp4", ".mov", ".avi", ".mkv"}
 UPLOAD_DIR = Path(__file__).resolve().parent / "videos" / "uploads"
 
 # --- BACKGROUND PROCESS: PaddleOCR, voting & database ---
@@ -334,20 +333,6 @@ def upload_video():
     return jsonify({"ok": True, "name": path.name})
 
 # --- MAIN EXECUTION ---
-def expand_sources(values):
-    """Turns --source values into a webcam index or a list of video files (folders and * patterns allowed)."""
-    if len(values) == 1 and values[0].isdigit():
-        return [int(values[0])]
-    paths = []
-    for value in values:
-        if Path(value).is_dir():
-            paths += sorted(str(f) for f in Path(value).iterdir() if f.suffix.lower() in VIDEO_EXTENSIONS)
-        elif any(c in value for c in "*?["):  # glob wildcards, e.g. videos/*.mp4 or videos/video[2-6].mp4
-            paths += sorted(glob.glob(value))
-        else:
-            paths.append(value)
-    return paths
-
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Campus gate ALPR dashboard")
     parser.add_argument("--source", nargs="+", default=["0"],
