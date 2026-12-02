@@ -32,13 +32,18 @@ class PlateVoter:
         self.min_votes = min_votes
         self.window = window
         self.cooldown = cooldown
-        self.reads = deque()  # (time, text, score)
+        self.reads = deque()  # (time, text, score, info)
         self.last_logged = {}  # text -> time it was last confirmed
+        self.confirmed_info = []  # info of the reads that confirmed the last plate, in time order
 
-    def add(self, text, score, now):
-        """Records one read. Returns (text, mean_score) when the plate is confirmed, else None."""
+    def add(self, text, score, now, info=None):
+        """Records one read. Returns (text, mean_score) when the plate is confirmed, else None.
 
-        self.reads.append((now, text, score))
+        info is any extra data about the read (e.g. plate size, snapshot). When a plate is
+        confirmed, the info of its matching reads is kept in self.confirmed_info.
+        """
+
+        self.reads.append((now, text, score, info))
 
         # Remove reads that are outside the voting time window.
         while self.reads and now - self.reads[0][0] > self.window:
@@ -60,13 +65,15 @@ class PlateVoter:
             return None
 
         # Collect confidence scores for matching plate reads.
-        scores = [s for _, t, s in self.reads if t == text]
+        matches = [(s, i) for _, t, s, i in self.reads if t == text]
+        scores = [s for s, _ in matches]
 
         if len(scores) < self.min_votes:
             return None
 
-        # Remember when this plate was confirmed.
+        # Remember when this plate was confirmed, and what its reads carried.
         self.last_logged[text] = now
+        self.confirmed_info = [i for _, i in matches]
 
         # Clear old reads so they cannot confirm a misread variant.
         self.reads.clear()

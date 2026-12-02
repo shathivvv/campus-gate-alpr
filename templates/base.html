@@ -12,15 +12,22 @@
         <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1 class="text-xl font-bold text-sky-400">UMPSA Campus Gate Security</h1>
-                <p class="text-xs text-slate-400">Automated License Plate Recognition &middot; Admin Dashboard</p>
+                <p class="text-xs text-slate-400" data-i18n="subtitle">Automated Licence Plate Recognition · Admin Dashboard</p>
             </div>
-            <nav class="flex gap-1 text-sm font-semibold">
-                <a href="/" class="px-3 py-2 rounded {{ 'bg-sky-600 text-white' if request.path == '/' else 'text-slate-300 hover:bg-slate-800' }}">Live Monitor</a>
-                <a href="/records" class="px-3 py-2 rounded {{ 'bg-sky-600 text-white' if request.path == '/records' else 'text-slate-300 hover:bg-slate-800' }}">Records</a>
+            <nav class="flex flex-wrap gap-1 text-sm font-semibold">
+                {% set nav = [('/', 'nav_live', 'Live Monitor'), ('/records', 'nav_records', 'Records'), ('/vehicles', 'nav_vehicles', 'Vehicles')] %}
+                {% for href, key, label in nav %}
+                <a href="{{ href }}" data-i18n="{{ key }}"
+                   class="px-3 py-2 rounded {{ 'bg-sky-600 text-white' if request.path == href else 'text-slate-300 hover:bg-slate-800' }}">{{ label }}</a>
+                {% endfor %}
             </nav>
-            <div class="text-right">
-                <p id="clock-time" class="text-lg font-mono font-semibold"></p>
-                <p id="clock-date" class="text-xs text-slate-400"></p>
+            <div class="flex items-center gap-4">
+                <button id="lang-toggle" title="Bahasa Melayu / English"
+                        class="px-2.5 py-1 rounded border border-slate-600 text-xs font-bold hover:bg-slate-800">BM</button>
+                <div class="text-right">
+                    <p id="clock-time" class="text-lg font-mono font-semibold"></p>
+                    <p id="clock-date" class="text-xs text-slate-400"></p>
+                </div>
             </div>
         </div>
     </header>
@@ -29,7 +36,117 @@
         {% block content %}{% endblock %}
     </main>
 
+    <!-- Full-size photo viewer, shared by every page -->
+    <div id="photo-viewer" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 cursor-zoom-out">
+        <img id="photo-viewer-img" class="max-h-full max-w-full rounded-lg shadow-2xl" alt="Vehicle snapshot">
+    </div>
+
     <script>
+        // ---------- Language (English / Bahasa Melayu) ----------
+        const I18N = {
+            en: {
+                subtitle: 'Automated Licence Plate Recognition · Admin Dashboard',
+                nav_live: 'Live Monitor', nav_records: 'Records', nav_vehicles: 'Vehicles',
+                gate_status: 'Gate status', waiting: 'Waiting for the next vehicle',
+                welcome_name: 'Welcome, {name}', welcome_visitor: 'Welcome Visitor',
+                goodbye_name: 'Goodbye, {name}', goodbye_visitor: 'Thank you for visiting',
+                to_faculty: '{plate} to {faculty}', leaving_faculty: '{plate} leaving {faculty}',
+                entering: 'Entering', leaving: 'Leaving', IN: 'IN', OUT: 'OUT',
+                Registered: 'Registered', Visitor: 'Visitor', Student: 'Student', Staff: 'Staff', Guest: 'Guest',
+                watchlist_alert: 'Watchlist alert', stat_inside: 'Inside now', stat_entries: 'Entries today',
+                stat_exits: 'Exits today', stat_registered: 'Registered', stat_visitors: 'Visitors',
+                stat_unique: 'Unique vehicles', upload_video: 'Upload video ⇧', next_video: 'Next video ▶',
+                latest: 'Latest activity', all_records: 'All records →', no_entries: 'No activity yet',
+                inside_title: 'Currently inside', since: 'In since', duration: 'Duration',
+                nobody_inside: 'No vehicles inside', alerts_title: 'Alerts', no_alerts: 'No alerts',
+                after_hours_visitor: 'Visitor still inside after hours',
+                chart_title: 'Entries and exits by hour (today)', entries: 'Entries', exits: 'Exits',
+                search_label: 'Search plate or owner', search_ph: 'e.g. WA1234B or Ahmad', status: 'Status',
+                direction: 'Direction', all: 'All', from: 'From', to: 'To', alerts_only: 'Alerts only',
+                clear: 'Clear', export_csv: 'Export CSV ⇩', col_date: 'Date', col_time: 'Time', col_plate: 'Plate',
+                col_owner: 'Owner', col_category: 'Category', col_confidence: 'OCR confidence', col_photo: 'Photo',
+                n_entries: '{n} records', n_entries_capped: '{n} records (latest 500 shown; export for all)',
+                no_match: 'No records match these filters',
+                tab_registered: 'Registered vehicles', tab_watchlist: 'Watchlist', add_vehicle: '+ Add vehicle',
+                edit_vehicle: 'Edit vehicle', plate_no: 'Plate number', owner_name: 'Owner name',
+                id_no: 'Matric / staff no.', faculty: 'Faculty', contact: 'Contact', make: 'Make', colour: 'Colour',
+                valid_until: 'Pass valid until', valid_hint: 'Leave empty if the pass never expires (students, staff).',
+                save: 'Save', cancel: 'Cancel', delete: 'Delete', edit: 'Edit', history: 'History',
+                expired: 'Expired', valid: 'Valid', no_expiry: 'No expiry',
+                confirm_delete: 'Delete {plate}? Its entry and exit history is kept.',
+                reason: 'Reason', reason_ph: 'e.g. Reported by security', add_watch: 'Add to watchlist',
+                remove: 'Remove', watch_empty: 'The watchlist is empty', added: 'Added',
+                no_vehicles: 'No registered vehicles', search_vehicles_ph: 'Search plate or owner',
+                visits: 'Visits', first_seen: 'First seen', last_seen: 'Last seen', usual_arrival: 'Usual arrival',
+                avg_stay: 'Average stay', inside_now: 'Inside now', not_inside: 'Not inside',
+                not_registered: 'Not registered (visitor)', visit_history: 'Visit history', still_inside: 'Still inside',
+                not_seen: 'not seen', never_seen: "This plate hasn't been seen yet", back: '← Back',
+                on_watchlist: 'On watchlist: {reason}', saved: 'Saved', db_error: 'Lost connection to the dashboard',
+                hours_short: 'h', minutes_short: 'min',
+            },
+            ms: {
+                subtitle: 'Pengecaman Nombor Plat Automatik · Papan Pemuka Pentadbir',
+                nav_live: 'Pemantau Langsung', nav_records: 'Rekod', nav_vehicles: 'Kenderaan',
+                gate_status: 'Status pintu masuk', waiting: 'Menunggu kenderaan seterusnya',
+                welcome_name: 'Selamat datang, {name}', welcome_visitor: 'Selamat Datang, Pelawat',
+                goodbye_name: 'Selamat jalan, {name}', goodbye_visitor: 'Terima kasih kerana berkunjung',
+                to_faculty: '{plate} ke {faculty}', leaving_faculty: '{plate} keluar dari {faculty}',
+                entering: 'Masuk', leaving: 'Keluar', IN: 'MASUK', OUT: 'KELUAR',
+                Registered: 'Berdaftar', Visitor: 'Pelawat', Student: 'Pelajar', Staff: 'Staf', Guest: 'Tetamu',
+                watchlist_alert: 'Amaran senarai pantau', stat_inside: 'Di dalam sekarang', stat_entries: 'Masuk hari ini',
+                stat_exits: 'Keluar hari ini', stat_registered: 'Berdaftar', stat_visitors: 'Pelawat',
+                stat_unique: 'Kenderaan unik', upload_video: 'Muat naik video ⇧', next_video: 'Video seterusnya ▶',
+                latest: 'Aktiviti terkini', all_records: 'Semua rekod →', no_entries: 'Tiada aktiviti lagi',
+                inside_title: 'Di dalam kampus sekarang', since: 'Masuk sejak', duration: 'Tempoh',
+                nobody_inside: 'Tiada kenderaan di dalam', alerts_title: 'Amaran', no_alerts: 'Tiada amaran',
+                after_hours_visitor: 'Pelawat masih di dalam selepas waktu pejabat',
+                chart_title: 'Masuk dan keluar mengikut jam (hari ini)', entries: 'Masuk', exits: 'Keluar',
+                search_label: 'Cari plat atau pemilik', search_ph: 'cth. WA1234B atau Ahmad', status: 'Status',
+                direction: 'Arah', all: 'Semua', from: 'Dari', to: 'Hingga', alerts_only: 'Amaran sahaja',
+                clear: 'Kosongkan', export_csv: 'Eksport CSV ⇩', col_date: 'Tarikh', col_time: 'Masa', col_plate: 'Plat',
+                col_owner: 'Pemilik', col_category: 'Kategori', col_confidence: 'Keyakinan OCR', col_photo: 'Gambar',
+                n_entries: '{n} rekod', n_entries_capped: '{n} rekod (500 terkini dipaparkan; eksport untuk semua)',
+                no_match: 'Tiada rekod sepadan dengan penapis ini',
+                tab_registered: 'Kenderaan berdaftar', tab_watchlist: 'Senarai pantau', add_vehicle: '+ Tambah kenderaan',
+                edit_vehicle: 'Kemaskini kenderaan', plate_no: 'Nombor plat', owner_name: 'Nama pemilik',
+                id_no: 'No. matrik / staf', faculty: 'Fakulti', contact: 'Hubungan', make: 'Jenama', colour: 'Warna',
+                valid_until: 'Pas sah hingga', valid_hint: 'Kosongkan jika pas tiada tarikh luput (pelajar, staf).',
+                save: 'Simpan', cancel: 'Batal', delete: 'Padam', edit: 'Kemaskini', history: 'Sejarah',
+                expired: 'Tamat tempoh', valid: 'Sah', no_expiry: 'Tiada tarikh luput',
+                confirm_delete: 'Padam {plate}? Sejarah keluar masuknya tetap disimpan.',
+                reason: 'Sebab', reason_ph: 'cth. Dilaporkan oleh pengawal', add_watch: 'Tambah ke senarai pantau',
+                remove: 'Buang', watch_empty: 'Senarai pantau kosong', added: 'Ditambah',
+                no_vehicles: 'Tiada kenderaan berdaftar', search_vehicles_ph: 'Cari plat atau pemilik',
+                visits: 'Lawatan', first_seen: 'Pertama dikesan', last_seen: 'Terakhir dikesan', usual_arrival: 'Waktu biasa tiba',
+                avg_stay: 'Purata tempoh', inside_now: 'Di dalam sekarang', not_inside: 'Tiada di dalam',
+                not_registered: 'Tidak berdaftar (pelawat)', visit_history: 'Sejarah lawatan', still_inside: 'Masih di dalam',
+                not_seen: 'tidak dikesan', never_seen: 'Plat ini belum pernah dikesan', back: '← Kembali',
+                on_watchlist: 'Dalam senarai pantau: {reason}', saved: 'Disimpan', db_error: 'Sambungan ke papan pemuka terputus',
+                hours_short: 'j', minutes_short: 'min',
+            },
+        };
+        let LANG = 'en';
+        try { LANG = localStorage.getItem('alpr-lang') || 'en'; } catch (e) { /* storage blocked: stay English */ }
+
+        function t(key, vars = {}) {
+            const text = (I18N[LANG] && I18N[LANG][key]) ?? I18N.en[key] ?? key;
+            return text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
+        }
+        function applyI18n() {
+            document.documentElement.lang = LANG === 'ms' ? 'ms' : 'en';
+            document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+            document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+            document.getElementById('lang-toggle').textContent = LANG === 'ms' ? 'EN' : 'BM';
+            tickClock();
+        }
+        document.getElementById('lang-toggle').addEventListener('click', () => {
+            LANG = LANG === 'ms' ? 'en' : 'ms';
+            try { localStorage.setItem('alpr-lang', LANG); } catch (e) { /* not saved: fine */ }
+            applyI18n();
+            document.dispatchEvent(new Event('langchange'));  // pages redraw their dynamic content
+        });
+
+        // ---------- Shared helpers ----------
         // Escapes text before it goes into innerHTML (names and plates come from the database).
         function esc(value) {
             const div = document.createElement('div');
@@ -39,18 +156,64 @@
 
         function statusBadge(status) {
             return status === 'Registered'
-                ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300">Registered</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300">Visitor</span>';
+                ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300">${t('Registered')}</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300">${t('Visitor')}</span>`;
+        }
+
+        function directionBadge(direction) {
+            return direction === 'OUT'
+                ? `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-sky-500/20 text-sky-300">↑ ${t('OUT')}</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300">↓ ${t('IN')}</span>`;
+        }
+
+        function plateLink(plate) {
+            return `<a href="/vehicle/${encodeURIComponent(plate)}" class="font-mono font-bold tracking-wide hover:text-sky-400 hover:underline">${esc(plate)}</a>`;
+        }
+
+        function categoryLabel(category) {
+            return category ? t(category) : '';
+        }
+
+        function formatDuration(minutes) {
+            if (minutes == null) return '–';
+            const h = Math.floor(minutes / 60), m = minutes % 60;
+            return h ? `${h} ${t('hours_short')} ${String(m).padStart(2, '0')} ${t('minutes_short')}` : `${m} ${t('minutes_short')}`;
+        }
+
+        function photoThumb(src, size = 'h-10') {
+            return src
+                ? `<img src="${esc(src)}" alt="" loading="lazy" onclick="openPhoto('${esc(src)}')"
+                        class="${size} rounded cursor-zoom-in border border-slate-700 hover:border-sky-500">`
+                : '<span class="text-slate-600">–</span>';
+        }
+
+        function openPhoto(src) {
+            document.getElementById('photo-viewer-img').src = src;
+            document.getElementById('photo-viewer').classList.remove('hidden');
+        }
+        document.getElementById('photo-viewer').addEventListener('click', () =>
+            document.getElementById('photo-viewer').classList.add('hidden'));
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') document.getElementById('photo-viewer').classList.add('hidden');
+        });
+
+        async function api(url, options = {}) {
+            const response = await fetch(url, options);
+            let data = {};
+            try { data = await response.json(); } catch (e) { /* not JSON */ }
+            if (!response.ok) throw new Error(data.error || `Server error ${response.status}`);
+            return data;
         }
 
         function tickClock() {
             const now = new Date();
+            const locale = LANG === 'ms' ? 'ms-MY' : 'en-GB';
             document.getElementById('clock-time').textContent = now.toLocaleTimeString('en-GB');
             document.getElementById('clock-date').textContent =
-                now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
         }
-        tickClock();
         setInterval(tickClock, 1000);
+        applyI18n();
     </script>
     {% block scripts %}{% endblock %}
 </body>

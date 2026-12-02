@@ -58,3 +58,10 @@ def test_expired_plates_are_removed_from_last_logged():
 
     # The old plate should no longer be stored
     assert "WA1234B" not in voter.last_logged
+
+def test_confirmed_reads_keep_their_info():
+    voter = PlateVoter(min_votes=2)
+    voter.add("WA1234B", 0.9, now=0.0, info=100)
+    voter.add("VCD123", 0.9, now=0.1, info=999)  # a different plate's read is not included
+    assert voter.add("WA1234B", 0.9, now=0.2, info=120) is not None
+    assert voter.confirmed_info == [100, 120]

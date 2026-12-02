@@ -25,3 +25,6 @@ eval/
 
 # Thesis drafts (figures show real plates): keep local
 report/
+
+# Entry/exit photos show real vehicles and plates: keep local
+snapshots/

@@ -6,24 +6,40 @@
 <section class="rounded-xl bg-slate-900 border border-slate-800 p-4 mb-4">
     <form id="filters" class="flex flex-wrap items-end gap-3">
         <label class="flex-1 min-w-[200px]">
-            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1">Search plate or owner</span>
-            <input id="q" type="search" placeholder="e.g. WA1234B or Ahmad"
+            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="search_label">Search plate or owner</span>
+            <input id="q" type="search" data-i18n-ph="search_ph"
                    class="w-full bg-slate-950 border border-slate-700 rounded px-3 py-2 focus:outline-none focus:border-sky-500">
         </label>
         <label>
-            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1">Status</span>
-            <select id="status" class="bg-slate-950 border border-slate-700 rounded px-3 py-2">
-                <option value="">All</option>
-                <option value="Registered">Registered</option>
-                <option value="Visitor">Visitor</option>
+            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="direction">Direction</span>
+            <select id="direction" class="bg-slate-950 border border-slate-700 rounded px-3 py-2">
+                <option value="" data-i18n="all">All</option>
+                <option value="IN" data-i18n="entering">Entering</option>
+                <option value="OUT" data-i18n="leaving">Leaving</option>
             </select>
         </label>
         <label>
-            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1">Date</span>
-            <input id="date" type="date" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 [color-scheme:dark]">
+            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="status">Status</span>
+            <select id="status" class="bg-slate-950 border border-slate-700 rounded px-3 py-2">
+                <option value="" data-i18n="all">All</option>
+                <option value="Registered" data-i18n="Registered">Registered</option>
+                <option value="Visitor" data-i18n="Visitor">Visitor</option>
+            </select>
         </label>
-        <button type="button" id="clear" class="px-3 py-2 rounded text-sm font-semibold text-slate-300 hover:bg-slate-800">Clear</button>
-        <a id="export" href="/records/export.csv" class="px-3 py-2 rounded text-sm font-semibold bg-emerald-600 hover:bg-emerald-500">Export CSV &#8681;</a>
+        <label>
+            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="from">From</span>
+            <input id="from" type="date" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 [color-scheme:dark]">
+        </label>
+        <label>
+            <span class="block text-xs uppercase tracking-wide text-slate-400 mb-1" data-i18n="to">To</span>
+            <input id="to" type="date" class="bg-slate-950 border border-slate-700 rounded px-3 py-2 [color-scheme:dark]">
+        </label>
+        <label class="flex items-center gap-2 py-2">
+            <input id="alerts" type="checkbox" class="h-4 w-4 accent-red-500">
+            <span class="text-sm" data-i18n="alerts_only">Alerts only</span>
+        </label>
+        <button type="button" id="clear" class="px-3 py-2 rounded text-sm font-semibold text-slate-300 hover:bg-slate-800" data-i18n="clear">Clear</button>
+        <a id="export" href="/records/export.csv" class="px-3 py-2 rounded text-sm font-semibold bg-emerald-600 hover:bg-emerald-500" data-i18n="export_csv">Export CSV ⇩</a>
     </form>
 </section>
 
@@ -33,13 +49,15 @@
         <table class="w-full text-left text-sm">
             <thead class="text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
                 <tr>
-                    <th class="px-4 py-3">Date</th>
-                    <th class="px-4 py-3">Time</th>
-                    <th class="px-4 py-3">Plate</th>
-                    <th class="px-4 py-3">Owner</th>
-                    <th class="px-4 py-3">Category</th>
-                    <th class="px-4 py-3">Status</th>
-                    <th class="px-4 py-3 text-right">OCR confidence</th>
+                    <th class="px-4 py-3" data-i18n="col_photo">Photo</th>
+                    <th class="px-4 py-3" data-i18n="col_date">Date</th>
+                    <th class="px-4 py-3" data-i18n="col_time">Time</th>
+                    <th class="px-4 py-3" data-i18n="direction">Direction</th>
+                    <th class="px-4 py-3" data-i18n="col_plate">Plate</th>
+                    <th class="px-4 py-3" data-i18n="col_owner">Owner</th>
+                    <th class="px-4 py-3" data-i18n="col_category">Category</th>
+                    <th class="px-4 py-3" data-i18n="status">Status</th>
+                    <th class="px-4 py-3 text-right" data-i18n="col_confidence">OCR confidence</th>
                 </tr>
             </thead>
             <tbody id="rows" class="divide-y divide-slate-800"></tbody>
@@ -50,12 +68,34 @@
 
 {% block scripts %}
 <script>
-    const fields = ['q', 'status', 'date'].map(id => document.getElementById(id));
+    const fields = ['q', 'direction', 'status', 'from', 'to'].map(id => document.getElementById(id));
+    const alertsBox = document.getElementById('alerts');
+    let entries = [];
 
     function query() {
         const params = new URLSearchParams();
         fields.forEach(f => { if (f.value) params.set(f.id, f.value.trim()); });
+        if (alertsBox.checked) params.set('alerts', '1');
         return params.toString();
+    }
+
+    function render(error) {
+        document.getElementById('count').textContent = error
+            ? error : t(entries.length === 500 ? 'n_entries_capped' : 'n_entries', { n: entries.length });
+        document.getElementById('rows').innerHTML = entries.length
+            ? entries.map(e => `
+                <tr class="hover:bg-slate-800/50 ${e.alert ? 'bg-red-950/40' : ''}">
+                    <td class="px-4 py-2">${photoThumb(e.photo, 'h-10 w-16 object-cover')}</td>
+                    <td class="px-4 py-2.5 text-slate-400">${esc(e.date)}</td>
+                    <td class="px-4 py-2.5">${esc(e.time)}</td>
+                    <td class="px-4 py-2.5">${directionBadge(e.direction)}</td>
+                    <td class="px-4 py-2.5">${plateLink(e.plate)} ${e.alert ? '<span title="' + esc(e.alert) + '">⚠</span>' : ''}</td>
+                    <td class="px-4 py-2.5">${e.name ? esc(e.name) : '<span class="text-slate-500">–</span>'}</td>
+                    <td class="px-4 py-2.5 text-slate-400">${esc(categoryLabel(e.category))}</td>
+                    <td class="px-4 py-2.5">${statusBadge(e.status)}</td>
+                    <td class="px-4 py-2.5 text-right text-slate-400">${Math.round(e.confidence * 100)}%</td>
+                </tr>`).join('')
+            : `<tr><td colspan="9" class="px-4 py-10 text-center text-slate-500">${t('no_match')}</td></tr>`;
     }
 
     let latestRequest = 0;
@@ -63,39 +103,38 @@
         const qs = query();
         document.getElementById('export').href = '/records/export.csv' + (qs ? '?' + qs : '');
         const request = ++latestRequest;
-        const data = await (await fetch('/api/records' + (qs ? '?' + qs : ''))).json();
-        if (request !== latestRequest) return;  // a newer search started meanwhile; drop this stale result
-        const entries = data.entries || [];
-        document.getElementById('count').textContent =
-            data.error ? data.error : `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${entries.length === 500 ? ' (showing the latest 500; export for all)' : ''}`;
-        document.getElementById('rows').innerHTML = entries.length
-            ? entries.map(e => `
-                <tr class="hover:bg-slate-800/50">
-                    <td class="px-4 py-2.5 text-slate-400">${esc(e.date)}</td>
-                    <td class="px-4 py-2.5">${esc(e.time)}</td>
-                    <td class="px-4 py-2.5 font-mono font-bold tracking-wide">${esc(e.plate)}</td>
-                    <td class="px-4 py-2.5">${e.name ? esc(e.name) : '<span class="text-slate-500">&mdash;</span>'}</td>
-                    <td class="px-4 py-2.5 text-slate-400">${esc(e.category || '')}</td>
-                    <td class="px-4 py-2.5">${statusBadge(e.status)}</td>
-                    <td class="px-4 py-2.5 text-right text-slate-400">${Math.round(e.confidence * 100)}%</td>
-                </tr>`).join('')
-            : '<tr><td colspan="7" class="px-4 py-10 text-center text-slate-500">No entries match these filters</td></tr>';
+        try {
+            const data = await api('/api/records' + (qs ? '?' + qs : ''));
+            if (request !== latestRequest) return;  // a newer search started meanwhile; drop this stale result
+            entries = data.entries;
+            render();
+        } catch (e) {
+            if (request === latestRequest) { entries = []; render(e.message); }
+        }
     }
 
-    // Search as you type (with a short pause), and immediately when a dropdown or date changes.
+    // Search as you type (with a short pause), and immediately when any other filter changes.
     let typingTimer;
     document.getElementById('q').addEventListener('input', () => {
         clearTimeout(typingTimer);
         typingTimer = setTimeout(load, 300);
     });
-    document.getElementById('status').addEventListener('change', load);
-    document.getElementById('date').addEventListener('change', load);
+    fields.slice(1).forEach(f => f.addEventListener('change', load));
+    alertsBox.addEventListener('change', load);
     document.getElementById('clear').addEventListener('click', () => {
         fields.forEach(f => f.value = '');
+        alertsBox.checked = false;
         load();
     });
     document.getElementById('filters').addEventListener('submit', e => { e.preventDefault(); load(); });
+    document.addEventListener('langchange', () => render());
 
+    // Links such as /records?q=WA1234B open with that search filled in.
+    new URLSearchParams(location.search).forEach((value, key) => {
+        const field = fields.find(f => f.id === key);
+        if (field) field.value = value;
+        if (key === 'alerts') alertsBox.checked = value === '1';
+    });
     load();
 </script>
 {% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}{{ plate }} · UMPSA Gate ALPR{% endblock %}
+
+{% block content %}
+<a href="javascript:history.back()" class="text-sm text-sky-400 hover:underline" data-i18n="back">← Back</a>
+
+<section class="rounded-2xl bg-slate-900 border border-slate-800 p-6 mt-3 mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div>
+        <h2 class="text-4xl font-bold font-mono tracking-wider">{{ plate }}</h2>
+        <p id="owner" class="text-lg text-slate-300 mt-1"></p>
+        <p id="owner-details" class="text-sm text-slate-400"></p>
+        <p id="watch" class="hidden mt-2 px-3 py-1.5 rounded bg-red-950 border border-red-700 text-red-200 text-sm"></p>
+    </div>
+    <div id="state" class="text-right"></div>
+</section>
+
+<section class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+    {% for id, key in [('visits', 'visits'), ('first', 'first_seen'), ('last', 'last_seen'), ('usual', 'usual_arrival'), ('stay', 'avg_stay')] %}
+    <div class="rounded-xl bg-slate-900 border border-slate-800 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-400" data-i18n="{{ key }}"></p>
+        <p id="stat-{{ id }}" class="text-xl font-bold mt-1">–</p>
+    </div>
+    {% endfor %}
+</section>
+
+<section class="rounded-xl bg-slate-900 border border-slate-800">
+    <h3 class="font-semibold text-slate-200 px-4 pt-4" data-i18n="visit_history">Visit history</h3>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+            <thead class="text-xs uppercase tracking-wide text-slate-400 border-b border-slate-800">
+                <tr>
+                    <th class="px-4 py-3" data-i18n="col_date">Date</th>
+                    <th class="px-4 py-3" data-i18n="entering">Entering</th>
+                    <th class="px-4 py-3" data-i18n="leaving">Leaving</th>
+                    <th class="px-4 py-3" data-i18n="duration">Duration</th>
+                </tr>
+            </thead>
+            <tbody id="visits" class="divide-y divide-slate-800"></tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const PLATE = {{ plate | tojson }};
+    let info = null;
+
+    function movement(m) {
+        return m ? `<div class="flex items-center gap-2">${photoThumb(m.photo, 'h-9 w-14 object-cover')}
+                        <span>${esc(m.time)}</span>${m.alert ? ' <span title="' + esc(m.alert) + '">⚠</span>' : ''}</div>`
+                 : `<span class="text-slate-500">${t('not_seen')}</span>`;
+    }
+
+    function render() {
+        const v = info.vehicle;
+        document.getElementById('owner').textContent = v ? `${v.name} · ${categoryLabel(v.category)}` : t('not_registered');
+        document.getElementById('owner-details').textContent = v
+            ? [v.matric_no || v.staff_no, v.faculty, [v.make, v.colour].filter(Boolean).join(' '),
+               v.valid_until && `${t('valid_until')}: ${v.valid_until}${v.expired ? ' (' + t('expired') + ')' : ''}`]
+                .filter(Boolean).join(' · ')
+            : '';
+        const watch = document.getElementById('watch');
+        watch.classList.toggle('hidden', !info.watchlist);
+        watch.textContent = info.watchlist ? '⚠ ' + t('on_watchlist', { reason: info.watchlist }) : '';
+        document.getElementById('state').innerHTML = info.inside
+            ? `<span class="px-3 py-1.5 rounded-full font-semibold bg-emerald-500/20 text-emerald-300">● ${t('inside_now')}</span>`
+            : `<span class="px-3 py-1.5 rounded-full font-semibold bg-slate-700/50 text-slate-300">${t('not_inside')}</span>`;
+
+        const s = info.stats;
+        document.getElementById('stat-visits').textContent = s.visits;
+        document.getElementById('stat-first').textContent = s.first_seen || '–';
+        document.getElementById('stat-last').textContent = s.last_seen || '–';
+        document.getElementById('stat-usual').textContent = s.usual_hour == null ? '–' : String(s.usual_hour).padStart(2, '0') + ':00';
+        document.getElementById('stat-stay').textContent = formatDuration(s.average_minutes);
+
+        document.getElementById('visits').innerHTML = info.visits.length ? info.visits.map(v => `
+            <tr>
+                <td class="px-4 py-2.5 text-slate-400">${esc((v.in || v.out).date)}</td>
+                <td class="px-4 py-2.5">${movement(v.in)}</td>
+                <td class="px-4 py-2.5">${v.out ? movement(v.out) : (v.in && info.inside && v === info.visits[0]
+                    ? `<span class="text-emerald-300">${t('still_inside')}</span>` : movement(null))}</td>
+                <td class="px-4 py-2.5">${formatDuration(v.minutes)}</td>
+            </tr>`).join('')
+            : `<tr><td colspan="4" class="px-4 py-10 text-center text-slate-500">${t('never_seen')}</td></tr>`;
+    }
+
+    document.addEventListener('langchange', () => info && render());
+    api('/api/vehicle/' + encodeURIComponent(PLATE)).then(data => { info = data; render(); })
+        .catch(e => { document.getElementById('owner').textContent = e.message; });
+</script>
+{% endblock %}
