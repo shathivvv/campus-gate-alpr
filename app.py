@@ -342,7 +342,7 @@ def expand_sources(values):
     for value in values:
         if Path(value).is_dir():
             paths += sorted(str(f) for f in Path(value).iterdir() if f.suffix.lower() in VIDEO_EXTENSIONS)
-        elif any(c in value for c in "*?"):
+        elif any(c in value for c in "*?["):  # glob wildcards, e.g. videos/*.mp4 or videos/video[2-6].mp4
             paths += sorted(glob.glob(value))
         else:
             paths.append(value)
